@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>Daily Planner</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#f8fafc;
+  --card:#ffffff;
+  --primary:#2563eb;
+  --success:#22c55e;
+  --danger:#ef4444;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:#e5e7eb;
+}
+
+*{box-sizing:border-box;font-family:Cairo,sans-serif}
+
+body{
+  background:linear-gradient(180deg,#f8fafc,#eef2ff);
+  min-height:100vh;
+  padding:40px 15px;
+  color:var(--text);
+}
+
+h1{
+  text-align:center;
+  font-size:2.3rem;
+  margin-bottom:30px;
+}
+
+.card{
+  max-width:500px;
+  margin:auto;
+  background:var(--card);
+  padding:28px;
+  border-radius:24px;
+  box-shadow:0 25px 60px rgba(0,0,0,.1);
+  animation:fadeUp .6s ease;
+}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(30px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+input,select,button{
+  width:100%;
+  padding:13px 14px;
+  border-radius:14px;
+  border:1px solid var(--border);
+  font-size:15px;
+  margin-bottom:12px;
+}
+
+input,select{background:#f9fafb}
+
+input:focus,select:focus{
+  outline:none;
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(37,99,235,.15);
+}
+
+button{
+  background:var(--primary);
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+  border:none;
+  transition:.25s;
+}
+
+button:hover{
+  transform:translateY(-2px);
+  box-shadow:0 10px 25px rgba(37,99,235,.3);
+}
+
+.tasks{
+  margin-top:22px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.task{
+  background:#f9fafb;
+  padding:16px;
+  border-radius:18px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  border:1px solid var(--border);
+  transition:.3s;
+}
+
+.task:hover{
+  transform:translateY(-2px);
+  box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+.task.done{
+  opacity:.55;
+  text-decoration:line-through;
+}
+
+.task small{color:var(--muted)}
+
+.badge{
+  display:inline-block;
+  margin-right:6px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:600;
+}
+
+.high{background:#fee2e2;color:#991b1b}
+.medium{background:#fef3c7;color:#92400e}
+.low{background:#dcfce7;color:#166534}
+
+.actions button{
+  width:auto;
+  padding:6px 10px;
+  font-size:14px;
+  margin-right:6px;
+  border-radius:10px;
+}
+
+.done-btn{background:var(--success)}
+.edit-btn{background:#f59e0b;color:#000}
+.del-btn{background:var(--danger)}
+</style>
+</head>
+
+<body>
+
+<h1>📅 Daily Planner</h1>
+
+<div class="card">
+  <input id="title" placeholder="اسم المهمة">
+  <input id="time" type="time">
+  <select id="priority">
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+    <option value="Low">Low</option>
+  </select>
+
+  <button id="submitBtn" onclick="handleSubmit()">إضافة مهمة</button>
+
+  <div class="tasks" id="tasks"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const sb = supabase.createClient(
+  "https://tmwdjnactdhxkrswzkgo.supabase.co",
+  "sb_publishable_LQdDgv9R0_E9l7TfJvAP8g_7lvH04fQ"
+);
+
+let editId = null;
+
+async function load(){
+  const {data} = await sb.from('daily_tasks').select('*').order('time');
+  tasks.innerHTML='';
+
+  data.forEach(t=>{
+    tasks.innerHTML += `
+      <div class="task ${t.status==='done'?'done':''}">
+        <div>
+          <strong>${t.title}</strong><br>
+          <small>⏰ ${t.time}</small>
+          <span class="badge ${t.priority.toLowerCase()}">${t.priority}</span>
+        </div>
+        <div class="actions">
+          <button class="done-btn" onclick="toggle(${t.id},'${t.status}')">✔</button>
+          <button class="edit-btn" onclick="editTask(${t.id},'${t.title}','${t.time}','${t.priority}')">✏</button>
+          <button class="del-btn" onclick="del(${t.id})">🗑</button>
+        </div>
+      </div>
+    `;
+  })
+}
+
+function editTask(id,titleVal,timeVal,priorityVal){
+  title.value = titleVal;
+  time.value = timeVal;
+  priority.value = priorityVal;
+  editId = id;
+  submitBtn.textContent = 'تحديث المهمة';
+}
+
+async function handleSubmit(){
+  if(!title.value || !time.value) return;
+
+  if(editId){
+    await sb.from('daily_tasks').update({
+      title:title.value,
+      time:time.value,
+      priority:priority.value
+    }).eq('id',editId);
+
+    editId = null;
+    submitBtn.textContent = 'إضافة مهمة';
+  }else{
+    await sb.from('daily_tasks').insert({
+      title:title.value,
+      time:time.value,
+      priority:priority.value
+    });
+  }
+
+  title.value='';
+  time.value='';
+  load();
+}
+
+async function toggle(id,status){
+  await sb.from('daily_tasks')
+    .update({status: status==='pending'?'done':'pending'})
+    .eq('id',id);
+  load();
+}
+
+async function del(id){
+  await sb.from('daily_tasks').delete().eq('id',id);
+  load();
+}
+
+load();
+</script>
+
+</body>
+</html>
